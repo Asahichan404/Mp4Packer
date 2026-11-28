@@ -43,9 +43,8 @@ object FolderPickerDialog {
         title: String = "选择文件夹（可多选）",
         onConfirm: (List<File>) -> Unit
     ) {
-        val children = listOfNotNull(
-            parentDir.listFiles { f -> f.isDirectory && f.canRead() }
-        ).sortedBy { it.name.lowercase() }
+        val children: List<File> = (parentDir.listFiles { f: File -> f.isDirectory && f.canRead() } ?: emptyArray())
+            .sortedBy { it.name.lowercase() }
 
         if (children.isEmpty()) {
             // 没有子文件夹，直接把这个目录本身交回去
@@ -245,7 +244,7 @@ object FolderPickerDialog {
             setPadding(dp(20), dp(6), dp(20), dp(4))
         }
 
-        val hint = TextView(ctx).apply {
+        val hintView = TextView(ctx).apply {
             text = "输入文件夹名称（不存在会自动创建）"
             textSize = 11.5f
             setTextColor(Color.parseColor("#FF6B7280"))
@@ -257,10 +256,10 @@ object FolderPickerDialog {
             textSize = 14f
             setTextColor(Color.parseColor("#FF1B1D22"))
             setHintTextColor(Color.parseColor("#FF9AA0A6"))
-            hint = "例如 aaudio/output"
+            setHint("例如 aaudio/output")
         }
 
-        wrap.addView(hint)
+        wrap.addView(hintView)
         wrap.addView(
             edit,
             LinearLayout.LayoutParams(
