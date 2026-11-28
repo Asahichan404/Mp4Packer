@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Mp4Packer" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#FF3D5AFE</item>
+        <item name="colorPrimaryVariant">#FF2A3EB1</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorSecondary">#FF00BFA5</item>
+        <item name="colorSecondaryVariant">#FF008E76</item>
+        <item name="colorOnSecondary">#FF000000</item>
+        <item name="android:statusBarColor">#FF1A1A1A</item>
+        <item name="android:navigationBarColor">#FF1A1A1A</item>
+    </style>
+</resources>
