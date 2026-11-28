@@ -31,15 +31,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: SelectionAdapter
 
-    /** 统一的输出根目录：/storage/emulated/0/aaudio/yasuojiami */
+    /** 默认输出根目录：/storage/emulated/0/aaudio/yasuojiami */
+    private lateinit var defaultOutputDir: File
+
+    /** 当前生效的输出根目录（可在界面上修改） */
     private lateinit var outputDir: File
 
-    /** 临时工作区：/storage/emulated/0/aaudio/yasuojiami/temp */
+    /** 临时工作区：<输出目录>/temp */
     private lateinit var workDir: File
 
     private val isRunning = AtomicBoolean(false)
 
     private val logLines = StringBuilder()
+
+    /** 本次打包成功产出的文件，用于「分享到网盘」 */
+    private val producedFiles = mutableListOf<File>()
+
+    private val prefs by lazy { getSharedPreferences("mp4packer", Context.MODE_PRIVATE) }
 
     // 选择文件（多选）
     private val pickFilesLauncher =
@@ -61,7 +69,23 @@ class MainActivity : AppCompatActivity() {
                 toast("该文件夹不可访问，请选择内部存储中的文件夹")
                 return@registerForActivityResult
             }
-            addItem(PackItem(file, isDirectory = true))
+            // 系统只能单选一个文件夹，这里弹出对话框让其批量勾选子文件夹
+            FolderPickerDialog.show(this, file) { picked ->
+                if (picked.isEmpty()) return@show
+                var added = 0
+                picked.forEach { dir ->
+                    if (dir.exists() && dir.isDirectory && !adapter.contains(PackItem(dir, isDirectory = true))) {
+                        adapter.add(PackItem(dir, isDirectory = true))
+                        added++
+                    }
+                }
+                onListChanged()
+                if (added > 0) {
+                    appendLog(getString(R.string.log_added, added, adapter.itemCount))
+                } else {
+                    toast("所选文件夹都已在列表中")
+                }
+            }
         }
 
     // Android 11+ 的「所有文件访问权限」请求
@@ -90,19 +114,63 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        outputDir = File(
+        defaultOutputDir = File(
             Environment.getExternalStorageDirectory(),
             "aaudio/yasuojiami"
         )
-        workDir = File(outputDir, "temp")
+        applyOutputDir(loadSavedOutputDir())
 
         setupList()
         setupActions()
         setupLog()
 
         refreshPermissionBar()
+        refreshPathInfo()
         appendLog(getString(R.string.log_ready))
         appendLog(getString(R.string.log_output_hint, outputDir.absolutePath))
+    }
+
+    // ---------------------------------------------------------------- 输出目录
+
+    private fun loadSavedOutputDir(): File {
+        val saved = prefs.getString("output_dir", null)
+        if (!saved.isNullOrBlank()) {
+            val f = File(saved)
+            if (f.isAbsolute) return f
+        }
+        return defaultOutputDir
+    }
+
+    /** 切换输出目录，同时重算临时目录 */
+    private fun applyOutputDir(dir: File) {
+        outputDir = dir
+        workDir = File(dir, "temp")
+    }
+
+    private fun persistOutputDir(dir: File) {
+        prefs.edit().putString("output_dir", dir.absolutePath).apply()
+    }
+
+    private fun refreshPathInfo() {
+        binding.tvPathInfo.text = getString(
+            R.string.path_info,
+            outputDir.absolutePath,
+            workDir.absolutePath
+        )
+    }
+
+    /** 选择输出目录：从默认根目录起步浏览 */
+    private fun pickOutputDir() {
+        if (isRunning.get()) return
+        if (!checkPermissionOrHint()) return
+        FolderPickerDialog.show(this, defaultOutputDir, singleSelect = true, title = "选择输出目录") { picked ->
+            val chosen = picked.firstOrNull() ?: return@show
+            applyOutputDir(chosen)
+            persistOutputDir(chosen)
+            refreshPathInfo()
+            appendLog(getString(R.string.log_output_hint, outputDir.absolutePath))
+            toast("输出目录已切换")
+        }
     }
 
     override fun onResume() {
@@ -154,6 +222,41 @@ class MainActivity : AppCompatActivity() {
             cm.setPrimaryClip(ClipData.newPlainText("log", binding.tvLog.text))
             toast("日志已复制")
         }
+
+        binding.btnPickOutput.setOnClickListener { pickOutputDir() }
+
+        binding.btnShare.setOnClickListener { shareOutput() }
+    }
+
+    // ---------------------------------------------------------------- 分享到网盘
+
+    private fun shareOutput() {
+        if (isRunning.get()) return
+        val files = producedFiles.filter { it.exists() && it.isFile }
+        if (files.isEmpty()) {
+            toast("还没有可分享的文件，请先完成一次打包")
+            return
+        }
+        val quark = ShareHelper.PKG_QUARK
+        val baidu = ShareHelper.PKG_BAIDU
+        val names = mutableListOf<String>()
+        if (ShareHelper.isInstalled(this, quark)) names.add("夸克网盘")
+        if (ShareHelper.isInstalled(this, baidu)) names.add("百度网盘")
+        names.add("其它 App")
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("分享 ${files.size} 个文件到")
+            .setItems(names.toTypedArray()) { _, which ->
+                val picked = names[which]
+                when (picked) {
+                    "夸克网盘" -> ShareHelper.shareTo(this, files, quark, "上传到夸克网盘")
+                    "百度网盘" -> ShareHelper.shareTo(this, files, baidu, "上传到百度网盘")
+                    else -> ShareHelper.shareAny(this, files)
+                }
+                toast("已发送到「$picked」，请在 App 内选择上传位置")
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun setupLog() {
@@ -366,6 +469,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         clearLog()
+        producedFiles.clear()
         isRunning.set(true)
         setBusy(true)
 
@@ -404,6 +508,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (result != null) {
                     ok++
+                    producedFiles.add(result)
                     appendLog(getString(R.string.log_item_done, result.name, result.length().toReadableSize()))
                 } else {
                     fail++
@@ -436,6 +541,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnAddFiles.isEnabled = !busy
         binding.btnAddFolder.isEnabled = !busy
         binding.btnClearAll.isEnabled = !busy
+        binding.btnPickOutput.isEnabled = !busy
         binding.etPassword.isEnabled = !busy
         binding.btnStart.text = getString(if (busy) R.string.btn_packing else R.string.btn_start)
         binding.progressBar.visibility = if (busy) View.VISIBLE else View.GONE
@@ -448,21 +554,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun openOutputDir() {
         if (!outputDir.exists()) outputDir.mkdirs()
-        val uri = Uri.fromFile(outputDir)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "resource/folder")
+        // 用外部文件浏览器直接定位到目录
+        val absolute = outputDir.absolutePath
+        val external = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse("content://com.android.externalstorage.documents/root/primary"), "*/*")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        // 常见文件管理器支持的目录浏览 action
+        val browse = Intent("android.intent.action.VIEW").apply {
+            setDataAndType(android.provider.DocumentsContract.buildRootUri("com.android.externalstorage.documents", "primary"), "vnd.android.document/root")
+        }
         try {
-            startActivity(intent)
+            startActivity(browse)
+            toast("请进入：" + absolute)
         } catch (e: Exception) {
-            // 绝大多数设备没有能打开文件夹的 ACTION_VIEW，用文档 UI 兜底
-            val fallback = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             try {
-                startActivity(fallback)
-                toast("请在文件管理器里进入：" + outputDir.absolutePath)
+                startActivity(external)
+                toast("请进入：" + absolute)
             } catch (e2: Exception) {
-                toast("输出位置：" + outputDir.absolutePath)
+                try {
+                    startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+                    toast("请在文件管理器里进入：" + absolute)
+                } catch (e3: Exception) {
+                    toast("输出位置：" + absolute)
+                }
             }
         }
     }

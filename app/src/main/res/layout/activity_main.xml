@@ -90,8 +90,13 @@
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="#FFFFFFFF"
+                app:boxBackgroundColor="#FFFFFFFF"
                 app:boxBackgroundMode="outline"
-                app:endIconMode="password_toggle">
+                app:boxStrokeColor="#FF9AA6C0"
+                app:endIconMode="password_toggle"
+                app:endIconTint="#FF6B7280"
+                app:hintTextColor="#FF6B7280">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etPassword"
@@ -101,6 +106,9 @@
                     android:inputType="text"
                     android:maxLines="1"
                     android:text="123456"
+                    android:textColor="#FF1B1D22"
+                    android:textColorHint="#FF9AA0A6"
+                    android:textCursorDrawable="@null"
                     android:textSize="14sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
@@ -253,12 +261,38 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickOutput"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:text="选择输出目录"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnShare"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="分享到网盘"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
             <TextView
+                android:id="@+id/tvPathInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:lineSpacingExtra="2dp"
-                android:text="输出目录：/storage/emulated/0/aaudio/yasuojiami\n临时目录：/storage/emulated/0/aaudio/yasuojiami/temp"
                 android:textColor="#FF9AA0A6"
                 android:textSize="11sp" />
 

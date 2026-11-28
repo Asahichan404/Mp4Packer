@@ -31,6 +31,9 @@
 
     <string name="btn_open_output">打开输出目录</string>
     <string name="output_path_label">输出目录：/storage/emulated/0/aaudio/yasuojiami</string>
+    <string name="path_info">输出目录：%1$s\n临时目录：%2$s</string>
+    <string name="btn_pick_output">选择输出目录</string>
+    <string name="btn_share">分享到网盘</string>
 
     <string name="badge_file">文件</string>
     <string name="badge_folder">文件夹</string>
