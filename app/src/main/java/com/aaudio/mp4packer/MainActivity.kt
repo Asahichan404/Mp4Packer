@@ -404,7 +404,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (result != null) {
                     ok++
-                    appendLog(getString(R.string.log_item_done, result.name, result.toReadableSize()))
+                    appendLog(getString(R.string.log_item_done, result.name, result.length().toReadableSize()))
                 } else {
                     fail++
                 }

@@ -150,14 +150,11 @@ class PackEngine(
             logger("    + ${source.name}")
             zipFile.addFile(source, fileParams)
         } else {
-            // 2b) 文件夹：进入父目录递归添加，保留目录名作为根，等价 zip -r
-            val parent = source.parentFile
-                ?: throw PackException("无法获取父目录：${source.absolutePath}")
+            // 2b) 文件夹：addFolder 递归添加，zip4j 默认 isIncludeRootFolder=true，
+            //     压缩包内路径即以 “目录名/...” 开头，等价 zip -r 目录名
             val dirName = source.name
 
             val dirParams = ZipParameters(envParams).apply {
-                // 关键：把父目录作为 root，让压缩包内路径以 目录名/... 开头
-                rootFolderPath = parent.absolutePath + File.separator
                 isIncludeRootFolder = true
                 compressionMethod = CompressionMethod.DEFLATE
             }
